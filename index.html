@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>湾区小众国家菜系餐厅地图</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <nav class="topbar" aria-label="主导航">
+        <a class="brand" href="#top" aria-label="Bay Area Global Eats 首页">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Bay Area Global Eats</span>
+        </a>
+        <div class="nav-links">
+          <a href="#guide">餐厅</a>
+          <a href="#gallery">图片</a>
+        </div>
+      </nav>
+
+      <div class="hero-content" id="top">
+        <p class="eyebrow">排除 Chinese / Japanese / Korean / American / Mexican</p>
+        <h1>湾区小众国家菜系餐厅地图</h1>
+        <p class="hero-copy">
+          按国家/地区整理高口碑餐厅，并补充招牌菜、口味和主要用料。评分来自 Google Maps 在 2026-06-17 的可见结果。
+        </p>
+        <div class="hero-metrics" aria-label="清单概览">
+          <span><strong>15</strong> 菜系</span>
+          <span><strong>36</strong> 餐厅</span>
+          <span><strong>4.3+</strong> 主推优先</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="guide">
+      <section class="control-band" aria-label="筛选">
+        <div class="control-grid">
+          <label class="search-box">
+            <span>搜索</span>
+            <input id="searchInput" type="search" placeholder="国家、餐厅、菜名、城市" autocomplete="off" />
+          </label>
+
+          <label class="select-box">
+            <span>排序</span>
+            <select id="sortSelect">
+              <option value="priority">推荐优先</option>
+              <option value="rating">评分最高</option>
+              <option value="reviews">评论最多</option>
+              <option value="country">国家 A-Z</option>
+            </select>
+          </label>
+
+          <label class="rating-box">
+            <span>最低评分 <b id="ratingValue">4.0</b></span>
+            <input id="ratingRange" type="range" min="4.0" max="4.8" step="0.1" value="4.0" />
+          </label>
+
+          <label class="toggle">
+            <input id="highOnly" type="checkbox" />
+            <span>只看 4.5+</span>
+          </label>
+
+          <label class="toggle">
+            <input id="favoritesOnly" type="checkbox" />
+            <span>只看收藏</span>
+          </label>
+
+          <button class="reset-button" id="resetBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 1 2.34 5.66" />
+              <path d="M4 18v-6h6" />
+            </svg>
+            重置
+          </button>
+        </div>
+
+        <div class="chip-row" id="regionChips" aria-label="地区筛选"></div>
+        <div class="chip-row country-row" id="countryChips" aria-label="国家/地区筛选"></div>
+      </section>
+
+      <section class="view-switcher" aria-label="查看方式">
+        <button class="view-tab is-active" type="button" data-view="list">列表</button>
+        <button class="view-tab" type="button" data-view="origin">菜系来源地图</button>
+        <button class="view-tab" type="button" data-view="restaurants">湾区餐厅地图</button>
+      </section>
+
+      <section class="view-panel is-active" id="listView" data-panel="list">
+        <section class="summary-strip" aria-live="polite">
+          <div>
+            <p class="section-kicker">当前结果</p>
+            <h2 id="resultTitle">全部菜系</h2>
+          </div>
+          <p id="resultCount"></p>
+        </section>
+
+        <section class="cards" id="cards" aria-label="餐厅卡片"></section>
+      </section>
+
+      <section class="view-panel" id="originView" data-panel="origin">
+        <div class="map-layout">
+          <div class="map-header">
+            <div>
+              <p class="section-kicker">来源地图</p>
+              <h2>这些菜系源自哪里</h2>
+            </div>
+            <p id="originCount"></p>
+          </div>
+          <div class="world-map map-surface" id="originMap" aria-label="菜系来源地图"></div>
+          <div class="map-sidebar" id="originList" aria-label="菜系来源列表"></div>
+        </div>
+      </section>
+
+      <section class="view-panel" id="restaurantView" data-panel="restaurants">
+        <div class="map-layout">
+          <div class="map-header">
+            <div>
+              <p class="section-kicker">湾区地图</p>
+              <h2>餐厅大概分布</h2>
+            </div>
+            <p id="restaurantCount"></p>
+          </div>
+          <div class="bay-map map-surface" id="restaurantMap" aria-label="湾区餐厅地图"></div>
+          <div class="map-sidebar" id="restaurantList" aria-label="餐厅地图列表"></div>
+        </div>
+      </section>
+
+      <section class="gallery-section" id="gallery">
+        <div class="section-heading">
+          <p class="section-kicker">图片</p>
+          <h2>真实菜品参考图</h2>
+          <p>这些图片用于展示菜品大致样子，来自公开图片源，不代表对应餐厅的实际出品。</p>
+        </div>
+        <div class="gallery" id="galleryGrid"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>餐厅评分会随时间变化；出发前建议点开 Google Maps 复核营业时间、排队情况和最新评价。</p>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
