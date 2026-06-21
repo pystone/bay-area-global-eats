@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>湾区小众国家菜系餐厅地图</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -20,7 +21,6 @@
       </nav>
 
       <div class="hero-content" id="top">
-        <p class="eyebrow">排除 Chinese / Japanese / Korean / American / Mexican</p>
         <h1>湾区小众国家菜系餐厅地图</h1>
         <p class="hero-copy">
           按国家/地区整理高口碑餐厅，并补充招牌菜、口味和主要用料。评分来自 Google Maps 在 2026-06-17 的可见结果。
@@ -108,6 +108,7 @@
           </div>
           <div class="world-map map-surface" id="originMap" aria-label="菜系来源地图"></div>
           <div class="map-sidebar" id="originList" aria-label="菜系来源列表"></div>
+          <div class="map-detail" id="originDetail" aria-live="polite"></div>
         </div>
       </section>
 
@@ -122,6 +123,7 @@
           </div>
           <div class="bay-map map-surface" id="restaurantMap" aria-label="湾区餐厅地图"></div>
           <div class="map-sidebar" id="restaurantList" aria-label="餐厅地图列表"></div>
+          <div class="map-detail" id="restaurantDetail" aria-live="polite"></div>
         </div>
       </section>
 
@@ -139,6 +141,7 @@
       <p>餐厅评分会随时间变化；出发前建议点开 Google Maps 复核营业时间、排队情况和最新评价。</p>
     </footer>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

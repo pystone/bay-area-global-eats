@@ -345,20 +345,22 @@ const refs = {
   originMap: document.querySelector("#originMap"),
   originList: document.querySelector("#originList"),
   originCount: document.querySelector("#originCount"),
+  originDetail: document.querySelector("#originDetail"),
   restaurantMap: document.querySelector("#restaurantMap"),
   restaurantList: document.querySelector("#restaurantList"),
   restaurantCount: document.querySelector("#restaurantCount"),
+  restaurantDetail: document.querySelector("#restaurantDetail"),
   gallery: document.querySelector("#galleryGrid"),
   resultTitle: document.querySelector("#resultTitle"),
   resultCount: document.querySelector("#resultCount"),
 };
 
 const savedKey = "bay-area-global-eats:favorites";
-const bayBounds = {
-  minLat: 37.22,
-  maxLat: 38.03,
-  minLng: -122.55,
-  maxLng: -121.74,
+const mapState = {
+  origin: null,
+  originLayer: null,
+  restaurants: null,
+  restaurantLayer: null,
 };
 
 let favorites = loadFavorites();
@@ -443,24 +445,6 @@ function filteredCuisines() {
   return sortCuisines(cuisines.filter(matches));
 }
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function projectWorld(lat, lng) {
-  return {
-    x: clamp(((lng + 180) / 360) * 100, 2, 98),
-    y: clamp(((90 - lat) / 180) * 100, 5, 95),
-  };
-}
-
-function projectBay(lat, lng) {
-  return {
-    x: clamp(((lng - bayBounds.minLng) / (bayBounds.maxLng - bayBounds.minLng)) * 100, 2, 98),
-    y: clamp(((bayBounds.maxLat - lat) / (bayBounds.maxLat - bayBounds.minLat)) * 100, 2, 98),
-  };
-}
-
 function restaurantItems(items) {
   return items.flatMap((cuisine) =>
     cuisine.restaurants.map((restaurant) => ({
@@ -473,45 +457,113 @@ function restaurantItems(items) {
   );
 }
 
-function worldBaseSvg() {
+function cuisineBySlug(slug) {
+  return cuisines.find((cuisine) => cuisine.slug === slug);
+}
+
+function selectedCuisine() {
+  return state.country === "all" ? null : cuisineBySlug(state.country);
+}
+
+function tooltipMarkup(cuisine, restaurant) {
+  const best = maxRating(cuisine).toFixed(1);
+  const restaurantLine = restaurant
+    ? `<p>${restaurant.name} · ${restaurant.city} · ${restaurant.rating.toFixed(1)}</p>`
+    : `<p>${cuisine.restaurants.length} 家候选 · 最高 ${best}</p>`;
   return `
-    <svg class="map-base" viewBox="0 0 1000 520" aria-hidden="true">
-      <rect width="1000" height="520" rx="8" fill="#dbe8e6" />
-      <path d="M94 138 172 86l118 24 74 70-16 92-82 42-106-28-70-64Z" />
-      <path d="M258 308 318 322l40 64-20 100-76-14-38-84Z" />
-      <path d="M468 116 600 82l110 34 78 82-36 72-146 4-104-54Z" />
-      <path d="M576 264 678 252l62 46-30 82-94 42-78-48Z" />
-      <path d="M724 164 838 132l86 56 8 90-104 38-108-48Z" />
-      <path d="M806 332 906 362l44 72-90 38-86-34Z" />
-      <path d="M476 96 520 70l42 20-40 32Z" />
-      <path d="M716 406 746 396l24 24-20 32-38-12Z" />
-      <g class="map-grid">
-        <path d="M0 260H1000M250 0V520M500 0V520M750 0V520" />
-      </g>
-    </svg>
+    <div class="map-tooltip-content">
+      <strong>${cuisine.country}</strong>
+      <span>${cuisine.dish.name}</span>
+      ${restaurantLine}
+      <small>${cuisine.dish.taste}</small>
+    </div>
   `;
 }
 
-function bayBaseSvg() {
-  return `
-    <svg class="map-base" viewBox="0 0 1000 660" aria-hidden="true">
-      <rect width="1000" height="660" rx="8" fill="#edf1e8" />
-      <path class="bay-water" d="M294 54c94 76 112 160 72 254-36 84-18 160 58 228 36 32 42 64 16 86-76-18-156-94-180-176-28-96 52-146 54-230 2-54-34-100-84-156Z" />
-      <path class="bay-water" d="M490 186c62 24 100 74 106 138 8 82-28 138-86 184 64-10 126-46 166-112 36-60 24-140-42-194-42-34-92-44-144-16Z" />
-      <path class="bay-water" d="M674 308c58 34 116 38 180 10-38 66-102 100-174 76Z" />
-      <path class="bay-road" d="M164 80C214 188 222 314 184 500" />
-      <path class="bay-road" d="M404 48C474 166 506 314 498 594" />
-      <path class="bay-road" d="M724 88C656 204 620 372 632 610" />
-      <g class="bay-labels">
-        <text x="118" y="208">San Francisco</text>
-        <text x="408" y="252">Oakland</text>
-        <text x="578" y="104">Concord</text>
-        <text x="602" y="518">Fremont</text>
-        <text x="356" y="558">Palo Alto</text>
-        <text x="676" y="600">San Jose</text>
-      </g>
-    </svg>
+function hasLeaflet() {
+  return typeof L !== "undefined";
+}
+
+function tileLayer() {
+  return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  });
+}
+
+function mapIcon(color, selected = false) {
+  return L.divIcon({
+    className: `custom-map-marker ${selected ? "is-selected" : ""}`,
+    html: `<span class="leaflet-marker-dot" style="--pin:${color}"></span>`,
+    iconSize: selected ? [30, 30] : [24, 24],
+    iconAnchor: selected ? [15, 30] : [12, 24],
+    popupAnchor: [0, -24],
+  });
+}
+
+function renderMapUnavailable(container) {
+  container.innerHTML = `
+    <div class="map-unavailable">
+      <p>真实地图暂时无法加载。请检查网络后刷新页面。</p>
+    </div>
   `;
+}
+
+function resetMapFocus(view) {
+  state.query = "";
+  state.region = "all";
+  state.country = "all";
+  state.view = view;
+  render();
+}
+
+function ensureOriginMap() {
+  if (!hasLeaflet()) {
+    renderMapUnavailable(refs.originMap);
+    return null;
+  }
+  if (!mapState.origin) {
+    mapState.origin = L.map(refs.originMap, {
+      scrollWheelZoom: false,
+      worldCopyJump: true,
+    }).setView([18, 20], 2);
+    tileLayer().addTo(mapState.origin);
+    mapState.originLayer = L.layerGroup().addTo(mapState.origin);
+    mapState.origin.on("click", () => resetMapFocus("origin"));
+  }
+  return mapState.origin;
+}
+
+function ensureRestaurantMap() {
+  if (!hasLeaflet()) {
+    renderMapUnavailable(refs.restaurantMap);
+    return null;
+  }
+  if (!mapState.restaurants) {
+    mapState.restaurants = L.map(refs.restaurantMap, {
+      scrollWheelZoom: false,
+    }).setView([37.68, -122.2], 10);
+    tileLayer().addTo(mapState.restaurants);
+    mapState.restaurantLayer = L.layerGroup().addTo(mapState.restaurants);
+    mapState.restaurants.on("click", () => resetMapFocus("restaurants"));
+  }
+  return mapState.restaurants;
+}
+
+function fitMap(map, points, options) {
+  if (!map || state.view !== options.view || points.length === 0) return;
+  setTimeout(() => {
+    map.invalidateSize();
+    if (points.length === 1) {
+      map.setView(points[0], options.singleZoom, { animate: false });
+      return;
+    }
+    map.fitBounds(L.latLngBounds(points), {
+      animate: false,
+      maxZoom: options.maxZoom,
+      padding: [28, 28],
+    });
+  }, 0);
 }
 
 function icon(name) {
@@ -625,6 +677,13 @@ function renderCards(filtered) {
   refs.resultCount.textContent = `${filtered.length} 个菜系 · ${filtered.reduce((sum, cuisine) => sum + cuisine.restaurants.length, 0)} 家餐厅`;
 }
 
+function renderMapDetails() {
+  const cuisine = selectedCuisine();
+  const markup = cuisine ? cardMarkup(cuisine) : "";
+  refs.originDetail.innerHTML = markup;
+  refs.restaurantDetail.innerHTML = markup;
+}
+
 function renderViewTabs() {
   refs.viewTabs.forEach((button) => {
     const active = button.dataset.view === state.view;
@@ -636,28 +695,13 @@ function renderViewTabs() {
   });
 }
 
-function originPinMarkup(cuisine) {
-  const point = projectWorld(cuisine.origin.lat, cuisine.origin.lng);
-  return `
-    <button class="map-pin origin-pin" type="button" data-origin="${cuisine.slug}" style="--x:${point.x}%; --y:${point.y}%; --pin:${cuisine.accent}">
-      <span>${cuisine.country}</span>
-    </button>
-  `;
-}
-
 function renderOriginMap(filtered) {
   refs.originCount.textContent = `${filtered.length} 个来源点`;
-  refs.originMap.innerHTML = `
-    ${worldBaseSvg()}
-    <div class="map-pins">
-      ${filtered.map(originPinMarkup).join("")}
-    </div>
-  `;
   refs.originList.innerHTML = filtered.length
     ? filtered
         .map(
           (cuisine) => `
-            <button class="map-list-item" type="button" data-origin="${cuisine.slug}" style="--item-accent:${cuisine.accent}">
+            <button class="map-list-item ${state.country === cuisine.slug ? "is-selected" : ""}" type="button" data-origin="${cuisine.slug}" style="--item-accent:${cuisine.accent}">
               <strong>${cuisine.country}</strong>
               <span>${cuisine.origin.label} · ${cuisine.dish.name}</span>
               <small>${cuisine.restaurants.length} 家湾区候选 · 最高 ${maxRating(cuisine).toFixed(1)}</small>
@@ -666,40 +710,80 @@ function renderOriginMap(filtered) {
         )
         .join("")
     : `<div class="empty-state compact"><p>没有来源点。</p></div>`;
-}
 
-function restaurantPinMarkup(item, index) {
-  const point = projectBay(item.lat, item.lng);
-  const offset = (index % 5) - 2;
-  return `
-    <a class="map-pin restaurant-pin" href="${mapsUrl(item.query)}" target="_blank" rel="noopener" style="--x:${point.x}%; --y:${point.y}%; --pin:${item.accent}; --jitter:${offset}px" aria-label="${item.name} on Google Maps">
-      <span>${item.name}</span>
-    </a>
-  `;
+  const map = state.view === "origin" || mapState.origin ? ensureOriginMap() : null;
+  if (!map || !mapState.originLayer) return;
+
+  mapState.originLayer.clearLayers();
+  const points = [];
+  filtered.forEach((cuisine) => {
+    const point = [cuisine.origin.lat, cuisine.origin.lng];
+    points.push(point);
+    const marker = L.marker(point, {
+      alt: cuisine.country,
+      icon: mapIcon(cuisine.accent, state.country === cuisine.slug),
+      title: cuisine.country,
+    })
+      .bindTooltip(tooltipMarkup(cuisine), {
+        className: "rich-map-tooltip",
+        direction: "top",
+        offset: [0, -18],
+      })
+      .addTo(mapState.originLayer);
+    marker.on("click", (event) => {
+      if (event.originalEvent) L.DomEvent.stop(event.originalEvent);
+      selectCuisine(cuisine.slug, "origin");
+    });
+  });
+
+  fitMap(map, points, { view: "origin", singleZoom: 5, maxZoom: 4 });
 }
 
 function renderRestaurantMap(filtered) {
   const restaurants = restaurantItems(filtered);
   refs.restaurantCount.textContent = `${restaurants.length} 家餐厅`;
-  refs.restaurantMap.innerHTML = `
-    ${bayBaseSvg()}
-    <div class="map-pins">
-      ${restaurants.map(restaurantPinMarkup).join("")}
-    </div>
-  `;
   refs.restaurantList.innerHTML = restaurants.length
     ? restaurants
         .map(
           (restaurant) => `
-            <a class="map-list-item" href="${mapsUrl(restaurant.query)}" target="_blank" rel="noopener" style="--item-accent:${restaurant.accent}">
+            <button class="map-list-item ${state.country === restaurant.slug ? "is-selected" : ""}" type="button" data-restaurant-slug="${restaurant.slug}" style="--item-accent:${restaurant.accent}">
               <strong>${restaurant.name}</strong>
               <span>${restaurant.city} · ${restaurant.cuisine}</span>
               <small>${restaurant.rating.toFixed(1)} · ${formatReviews(restaurant.reviews)} reviews · ${restaurant.dish}</small>
-            </a>
+            </button>
           `,
         )
         .join("")
     : `<div class="empty-state compact"><p>没有餐厅点位。</p></div>`;
+
+  const map = state.view === "restaurants" || mapState.restaurants ? ensureRestaurantMap() : null;
+  if (!map || !mapState.restaurantLayer) return;
+
+  mapState.restaurantLayer.clearLayers();
+  const points = [];
+  restaurants.forEach((restaurant) => {
+    const cuisine = cuisineBySlug(restaurant.slug);
+    if (!cuisine) return;
+    const point = [restaurant.lat, restaurant.lng];
+    points.push(point);
+    const marker = L.marker(point, {
+      alt: restaurant.name,
+      icon: mapIcon(restaurant.accent, state.country === restaurant.slug),
+      title: restaurant.name,
+    })
+      .bindTooltip(tooltipMarkup(cuisine, restaurant), {
+        className: "rich-map-tooltip",
+        direction: "top",
+        offset: [0, -18],
+      })
+      .addTo(mapState.restaurantLayer);
+    marker.on("click", (event) => {
+      if (event.originalEvent) L.DomEvent.stop(event.originalEvent);
+      selectCuisine(restaurant.slug, "restaurants");
+    });
+  });
+
+  fitMap(map, points, { view: "restaurants", singleZoom: 13, maxZoom: 12 });
 }
 
 function renderGallery() {
@@ -728,6 +812,7 @@ function render() {
   renderCards(filtered);
   renderOriginMap(filtered);
   renderRestaurantMap(filtered);
+  renderMapDetails();
 }
 
 function resetFilters() {
@@ -795,7 +880,7 @@ refs.countryChips.addEventListener("click", (event) => {
   render();
 });
 
-refs.cards.addEventListener("click", (event) => {
+function handleFavoriteClick(event) {
   const button = event.target.closest("[data-favorite]");
   if (!button) return;
   const slug = button.dataset.favorite;
@@ -806,7 +891,11 @@ refs.cards.addEventListener("click", (event) => {
   }
   saveFavorites();
   render();
-});
+}
+
+refs.cards.addEventListener("click", handleFavoriteClick);
+refs.originDetail.addEventListener("click", handleFavoriteClick);
+refs.restaurantDetail.addEventListener("click", handleFavoriteClick);
 
 function selectCuisine(slug, view = state.view) {
   const cuisine = cuisines.find((item) => item.slug === slug);
@@ -818,16 +907,16 @@ function selectCuisine(slug, view = state.view) {
   render();
 }
 
-refs.originMap.addEventListener("click", (event) => {
-  const pin = event.target.closest("[data-origin]");
-  if (!pin) return;
-  selectCuisine(pin.dataset.origin, "origin");
-});
-
 refs.originList.addEventListener("click", (event) => {
   const item = event.target.closest("[data-origin]");
   if (!item) return;
   selectCuisine(item.dataset.origin, "origin");
+});
+
+refs.restaurantList.addEventListener("click", (event) => {
+  const item = event.target.closest("[data-restaurant-slug]");
+  if (!item) return;
+  selectCuisine(item.dataset.restaurantSlug, "restaurants");
 });
 
 refs.gallery.addEventListener("click", (event) => {
